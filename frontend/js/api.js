@@ -42,6 +42,7 @@ window.OAApi = (function () {
     grades: () => req("/api/grades"),
     issueOfficial: (body) => req("/api/grades/official", { method: "POST", body: JSON.stringify(body) }),
     issueShadow: (body) => req("/api/grades/shadow", { method: "POST", body: JSON.stringify(body) }),
+    promoteGrade: (id) => req(`/api/grades/${id}/promote`, { method: "POST", body: "{}" }),
     moisture: (q) => req("/api/moisture" + (q ? "?" + new URLSearchParams(q) : "")),
     createMoisture: (body) => req("/api/moisture", { method: "POST", body: JSON.stringify(body) }),
     lockMoisture: (id) => req(`/api/moisture/${id}/lock`, { method: "POST" }),

@@ -35,18 +35,25 @@ def _holder(conn, resource_key: str) -> str | None:
 
 
 def try_acquire(conn, resource_key: str, holder: str, reason: str = "") -> bool:
-    existing = _holder(conn, resource_key)
-    if existing and existing != holder:
-        return False
-    if existing:
-        return True
+    # BUGFIX-14 修复：单语句原子争用，并发跑次只有一个能落 acquire 痕；
+    # 语义不变——当前持有者仍为重入持有者本人，他人争用返回 False。
     code = f"LK-{int(time.time() * 1000) % 10_000_000:07d}-{os.urandom(2).hex()}"
-    conn.execute(
-        "INSERT INTO lock_events(code,resource_key,holder,action,reason,created_at) "
-        "VALUES(?,?,?,?,?,?)",
-        (code, resource_key, holder, "acquire", reason, time.time()),
+    cur = conn.execute(
+        """
+        INSERT INTO lock_events(code,resource_key,holder,action,reason,created_at)
+        SELECT ?,?,?,?,?,?
+        WHERE NOT EXISTS (
+          SELECT 1 FROM lock_events
+          WHERE resource_key=? AND action='acquire' AND holder<>?
+          AND id > COALESCE(
+            (SELECT MAX(id) FROM lock_events WHERE resource_key=? AND action='release'), 0
+          )
+        )
+        """,
+        (code, resource_key, holder, "acquire", reason, time.time(),
+         resource_key, holder, resource_key),
     )
-    return True
+    return cur.rowcount == 1
 
 
 def release(conn, resource_key: str, holder: str | None = None) -> None:

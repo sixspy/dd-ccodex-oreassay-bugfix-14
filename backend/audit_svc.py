@@ -13,6 +13,7 @@ router = APIRouter(prefix="/api/audit", tags=["audit"])
 def list_audit(
     user=Depends(current_user),
     action: str | None = Query(None),
+    target: str | None = Query(None),
     limit: int = Query(200, le=500),
 ):
     with connect() as conn:
@@ -21,6 +22,10 @@ def list_audit(
         if action:
             q += " AND action LIKE ?"
             args.append(f"%{action}%")
+        # BUGFIX-14 修复：支持按目标联查，修链争用痕可按链键对账。
+        if target:
+            q += " AND target LIKE ?"
+            args.append(f"%{target}%")
         q += " ORDER BY id DESC LIMIT ?"
         args.append(limit)
         return rows_to_list(conn.execute(q, args).fetchall())

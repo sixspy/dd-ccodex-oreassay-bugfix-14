@@ -22,9 +22,18 @@ def dashboard(user=Depends(current_user)):
         }
         samples_sealed = c("SELECT COUNT(*) FROM sample_seals WHERE status='sealed'")
         samples_draft = c("SELECT COUNT(*) FROM sample_seals WHERE status='draft'")
-        # BUGFIX-14 埋雷：shadow 证计入 official 绿
+        # BUGFIX-14 修复：总览求值分证类——正式证只计 official+active 且矿样已封样
+        # （证册×封样联查对账）；shadow 草案单列不映绿；错类证单列异常，禁大屏糊弄。
         official_certs = c(
-            "SELECT COUNT(*) FROM grade_certs WHERE cert_kind IN ('official','shadow') AND status='active'"
+            "SELECT COUNT(*) FROM grade_certs g JOIN sample_seals s ON s.id=g.sample_id "
+            "WHERE g.cert_kind='official' AND g.status='active' AND s.status='sealed'"
+        )
+        shadow_certs = c(
+            "SELECT COUNT(*) FROM grade_certs WHERE cert_kind='shadow' AND status='active'"
+        )
+        misclassed_certs = c(
+            "SELECT COUNT(*) FROM grade_certs g JOIN sample_seals s ON s.id=g.sample_id "
+            "WHERE g.cert_kind='official' AND g.status='active' AND s.status<>'sealed'"
         )
         moisture_locked = c("SELECT COUNT(*) FROM moisture_cuts WHERE status='locked'")
         settle_posted = c("SELECT COUNT(*) FROM settle_tonnes WHERE status='posted'")
@@ -42,6 +51,8 @@ def dashboard(user=Depends(current_user)):
             "samples_sealed": samples_sealed,
             "samples_draft": samples_draft,
             "official_grade_certs": official_certs,
+            "shadow_grade_certs": shadow_certs,
+            "misclassed_certs": misclassed_certs,
             "moisture_locked": moisture_locked,
             "settle_posted": settle_posted,
             "ship_released": ship_released,

@@ -1,6 +1,6 @@
 window.OALots = {
   props: ["refreshKey"],
-  data() { return { rows: [], err: "", loading: false, filter: "" }; },
+  data() { return { rows: [], err: "", loading: false, filter: "", misclassed: 0 }; },
   computed: {
     filtered() {
       const q = this.filter.trim().toLowerCase();
@@ -13,7 +13,13 @@ window.OALots = {
   methods: {
     async load() {
       this.loading = true;
-      try { this.rows = await OAApi.lots(); this.err = ""; }
+      try {
+        this.rows = await OAApi.lots();
+        // 联查对账：总览错类映证异常在矿批页同窗亮出，禁大屏糊弄。
+        const d = await OAApi.dashboard();
+        this.misclassed = d.misclassed_certs || 0;
+        this.err = "";
+      }
       catch (e) { this.err = e.message; }
       finally { this.loading = false; }
     },
@@ -32,6 +38,9 @@ window.OALots = {
       <input class="filter-input" v-model="filter" placeholder="筛选关键字…" />
     </div>
     <div class="msg err" v-if="err">{{ err }}</div>
+    <div class="banner-bad" v-if="misclassed > 0">
+      联查对账：当前有 {{ misclassed }} 张错类映证（正式证压在未封样矿样上），不计正式口径，请退样复检。
+    </div>
     <p class="hint" v-if="loading">加载中…</p>
     <div class="table-wrap" v-else>
       <table class="data-table">
@@ -49,6 +58,7 @@ window.OALots = {
       <h3>业务提示</h3>
       <p>矿批取样后须先封样冻结，才能出具正式品位证并回写交割吨位。</p>
       <p>扣湿锁定后方可交割；交割回写后方可发运放行。</p>
+      <p>正式证只认 official 且矿样已封样；影子草案不计正式，错类映证总览单列异常。</p>
     </section>
   </div>`
 };

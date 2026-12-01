@@ -157,6 +157,18 @@ body {
 }
 .stat .k { font-size: 0.74rem; color: var(--slate-dim); }
 .stat .v { font-size: 1.32rem; color: var(--copper-bright); margin-top: 0.25rem; font-weight: 700; }
+.stat.stat-warn .v { color: var(--warn); }
+.stat.stat-bad { border-color: var(--bad); }
+.stat.stat-bad .v { color: var(--bad); }
+.banner-bad {
+  background: rgba(196, 95, 82, 0.12);
+  border: 1px solid var(--bad);
+  color: #e8a099;
+  padding: 0.6rem 0.85rem;
+  margin-bottom: 0.85rem;
+  border-radius: 3px;
+  font-size: 0.86rem;
+}
 .panel {
   background: linear-gradient(180deg, var(--panel), var(--panel-2));
   border: 1px solid var(--line);

@@ -20,7 +20,11 @@ def timeline(user=Depends(current_user), limit: int = Query(100, le=500)):
         audits = rows_to_list(
             conn.execute("SELECT * FROM audit_logs ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
         )
-        return {"changes": changes, "audits": audits}
+        # BUGFIX-14 修复：沿革同窗联查锁痕，映证修链争用败阵的只痕在此可对账。
+        locks = rows_to_list(
+            conn.execute("SELECT * FROM lock_events ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+        )
+        return {"changes": changes, "audits": audits, "locks": locks}
 
 
 @router.get("/entity/{entity_type}/{entity_id}")

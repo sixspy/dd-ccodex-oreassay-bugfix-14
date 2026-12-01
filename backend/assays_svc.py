@@ -11,6 +11,14 @@ from db import audit, connect, row_to_dict, rows_to_list, record_change
 
 router = APIRouter(prefix="/api/assays", tags=["assays"])
 
+# BUGFIX-14 修复：化验单联查证类口径，正式与影子分列，供化验页对账，禁一股脑绿。
+_CERT_CLASS_COLS = (
+    ", (SELECT COUNT(*) FROM grade_certs g WHERE g.assay_run_id=a.id "
+    "AND g.cert_kind='official' AND g.status='active') official_certs"
+    ", (SELECT COUNT(*) FROM grade_certs g WHERE g.assay_run_id=a.id "
+    "AND g.cert_kind='shadow' AND g.status='active') shadow_certs"
+)
+
 
 class AssayBody(BaseModel):
     code: str = Field(min_length=2, max_length=32)
@@ -31,7 +39,8 @@ class AssayResultBody(BaseModel):
 def list_assays(user=Depends(current_user), sample_id: int | None = Query(None)):
     with connect() as conn:
         q = (
-            "SELECT a.*, s.code sample_code, b.name bench_name FROM assay_runs a "
+            "SELECT a.*, s.code sample_code, b.name bench_name" + _CERT_CLASS_COLS +
+            " FROM assay_runs a "
             "JOIN sample_seals s ON s.id=a.sample_id "
             "LEFT JOIN lab_benches b ON b.id=a.bench_id WHERE 1=1"
         )
@@ -46,7 +55,10 @@ def list_assays(user=Depends(current_user), sample_id: int | None = Query(None))
 @router.get("/{assay_id}")
 def get_assay(assay_id: int, user=Depends(current_user)):
     with connect() as conn:
-        row = conn.execute("SELECT * FROM assay_runs WHERE id=?", (assay_id,)).fetchone()
+        row = conn.execute(
+            "SELECT a.*" + _CERT_CLASS_COLS + " FROM assay_runs a WHERE a.id=?",
+            (assay_id,),
+        ).fetchone()
         if not row:
             raise HTTPException(404, "化验单不存在")
         return row_to_dict(row)
